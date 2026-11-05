@@ -1,0 +1,14 @@
+config.json
+data/
+*.log
+*.log.*
+__pycache__/
+build/
+dist/
+release/
+*.spec
+_gui.pid
+gui_shot*.png
+_smoke*.py
+_guitest.py
+_mkicon.py

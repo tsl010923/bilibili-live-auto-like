@@ -1,0 +1,15 @@
+{
+  "cookie": "",
+  "rooms": [21452505],
+  "like": {
+    "times": 1,
+    "click_time_min": 3,
+    "click_time_max": 8,
+    "delay_min": 3,
+    "delay_max": 6
+  },
+  "skip_offline": true,
+  "wait_offline_minutes": 0,
+  "daily_at": ["09:30"],
+  "log_file": "bili_like.log"
+}
