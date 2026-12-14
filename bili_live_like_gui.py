@@ -247,8 +247,12 @@ class App(tk.Tk):
         self._poll_queue()
         self._refresh_estimate()
         self._refresh_task_status()
+        self._refresh_risk_state()
         self._log("就绪。步骤：粘贴 Cookie → 验证登录 → 填房间号和时间 → 保存配置 → 立即测试 → 注册每日任务。")
         self._log("提示：不确定时先勾选「演练模式」跑一遍，不会真的点赞。")
+        pause = engine.get_risk_pause(load_config())
+        if pause:
+            self._log(f"注意：上次触发了 -412 风控，冷却中（{pause:%m-%d %H:%M} 前不会真的点赞）。", "WARNING")
 
     # -- 样式 ------------------------------------------------------------- #
 
@@ -363,17 +367,23 @@ class App(tk.Tk):
         self.btn_task = ttk.Button(act, text="注册每日任务", command=self._register_task)
         self.btn_untask = ttk.Button(act, text="删除任务", command=self._remove_task)
         self.btn_log = ttk.Button(act, text="打开日志", command=self._open_log)
-        for i, b in enumerate([self.btn_save, self.btn_test, self.btn_task, self.btn_untask, self.btn_log]):
+        self.btn_unpause = ttk.Button(act, text="解除风控冷却", command=self._clear_risk_pause)
+        for i, b in enumerate([self.btn_save, self.btn_test, self.btn_task,
+                               self.btn_untask, self.btn_log, self.btn_unpause]):
             b.grid(row=0, column=i, padx=(0, 8))
 
         self.dry_run = tk.BooleanVar(value=False)
-        ttk.Checkbutton(act, text="演练模式（不真的点赞）", variable=self.dry_run).grid(
-            row=0, column=5, padx=(8, 0)
+        ttk.Checkbutton(act, text="演练模式", variable=self.dry_run).grid(
+            row=0, column=6, padx=(8, 0)
         )
+
+        self.risk_var = tk.StringVar(value="")
+        self.risk_label = ttk.Label(act, textvariable=self.risk_var, style="Bad.TLabel")
+        self.risk_label.grid(row=1, column=4, columnspan=3, sticky="e", pady=(8, 0))
 
         self.task_var = tk.StringVar(value="每日任务：检查中……")
         ttk.Label(act, textvariable=self.task_var, style="Hint.TLabel").grid(
-            row=1, column=0, columnspan=6, sticky="w", pady=(8, 0)
+            row=1, column=0, columnspan=4, sticky="w", pady=(8, 0)
         )
 
         # 日志
@@ -680,12 +690,44 @@ class App(tk.Tk):
             try:
                 code = engine.run_once(load_config(), args, logger)
                 logger.info("测试结束，退出码 %s", code)
+                if code == engine.EXIT_RISK:
+                    self._ui(self._on_risk_detected)
+                else:
+                    self._ui(self._refresh_risk_state)
             except Exception as exc:  # noqa: BLE001
                 logger.exception("测试失败：%s", exc)
             finally:
                 self.msg_queue.put(("__DONE__", ""))
 
         self._run_in_thread(work)
+
+    def _refresh_risk_state(self) -> None:
+        pause = engine.get_risk_pause(load_config())
+        if pause:
+            self.risk_var.set(f"风控冷却中，{pause:%m-%d %H:%M} 自动恢复")
+        else:
+            self.risk_var.set("")
+
+    def _clear_risk_pause(self) -> None:
+        cfg = load_config()
+        if not engine.get_risk_pause(cfg):
+            messagebox.showinfo("没有冷却", "当前没有风控冷却，不需要解除。")
+            return
+        engine.clear_risk_pause(cfg)
+        self._refresh_risk_state()
+        self._log("已解除风控冷却。建议先勾「演练模式」跑一遍，再真正点赞；如果很快又 -412，就再停两天。", "WARNING")
+
+    def _on_risk_detected(self) -> None:
+        self._refresh_risk_state()
+        messagebox.showwarning(
+            "触发风控（-412）",
+            "B 站拦截了这次点赞请求，程序已立即停止，并自动暂停 24 小时。\n\n"
+            "建议：\n"
+            "· 这 1~2 天别再运行，也别反复手动重试；\n"
+            "· 去网页正常看直播，手动点一次赞；\n"
+            "· 恢复后把「每天点赞次数」调回 30 左右，别一上来就拉满。\n\n"
+            "如果确认是误判，可以点「解除风控冷却」提前恢复。",
+        )
 
     def _register_task(self) -> None:
         if not self._save():

@@ -76,6 +76,10 @@ DEFAULT_CONFIG: Dict[str, Any] = {
 EXIT_OK = 0
 EXIT_PARTIAL = 1
 EXIT_CONFIG = 2
+EXIT_RISK = 3
+
+# 触发 -412 后自动停多久（小时）
+RISK_PAUSE_HOURS = 24
 
 
 # --------------------------------------------------------------------------- #
@@ -97,6 +101,10 @@ class BiliError(Exception):
     def __init__(self, message: str, code: Optional[int] = None):
         super().__init__(message)
         self.code = code
+
+
+class RiskControlError(Exception):
+    """触发 -412 风控：必须立刻停手，等冷却结束再试。"""
 
 
 # --------------------------------------------------------------------------- #
@@ -220,6 +228,44 @@ def resolve_path(cfg: Dict[str, Any], name: str) -> Optional[Path]:
 
 def now_str() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+# --------------------------------------------------------------------------- #
+# 风控冷却（触发 -412 后自动暂停一段时间，避免继续撞枪口）
+# --------------------------------------------------------------------------- #
+
+
+def risk_state_path(cfg: Dict[str, Any]) -> Path:
+    return Path(cfg["_dir"]) / "risk_state.json"
+
+
+def get_risk_pause(cfg: Dict[str, Any]) -> Optional[datetime]:
+    """还在冷却期内则返回恢复时间，否则 None。"""
+    try:
+        data = json.loads(risk_state_path(cfg).read_text(encoding="utf-8"))
+        until = float(data.get("until") or 0)
+    except (OSError, ValueError, json.JSONDecodeError, TypeError):
+        return None
+    return datetime.fromtimestamp(until) if until > time.time() else None
+
+
+def set_risk_pause(cfg: Dict[str, Any], hours: float = RISK_PAUSE_HOURS) -> Optional[datetime]:
+    until = time.time() + hours * 3600
+    try:
+        risk_state_path(cfg).write_text(
+            json.dumps({"until": until, "reason": "-412", "set_at": now_str()}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except OSError:
+        return None
+    return datetime.fromtimestamp(until)
+
+
+def clear_risk_pause(cfg: Dict[str, Any]) -> None:
+    try:
+        risk_state_path(cfg).unlink()
+    except OSError:
+        pass
 
 
 # --------------------------------------------------------------------------- #
@@ -447,15 +493,10 @@ def _like_once(
 
     message = str(payload.get("message") or "")
     if code == -412:
-        logger.warning("%s 触发风控（-412），等待 60 秒后重试一次", label)
-        time.sleep(60)
-        try:
-            payload = client.like(real_id, anchor_uid, click_time)
-        except BiliError as exc:
-            return False, str(exc)
-        if payload.get("code") == 0:
-            return True, ""
-        return False, f"code={payload.get('code')} {payload.get('message')}"
+        # 风控拦截：立刻停手，不再重试（重试只会加重风控）
+        raise RiskControlError(
+            f"{label} 触发风控（-412），已立即停止本次运行"
+        )
     if code == -352:
         return False, "-352 风控校验失败（可能需要在浏览器里手动点一次验证码）"
     if code == -400:
@@ -511,6 +552,15 @@ def like_one_room(
 
 
 def run_once(cfg: Dict[str, Any], args: argparse.Namespace, logger: logging.Logger) -> int:
+    pause_until = get_risk_pause(cfg)
+    if pause_until and not args.dry_run:
+        logger.warning(
+            "上次触发了 -412 风控，冷却中（到 %s 自动恢复），本次跳过。"
+            "需要提前解除可以在界面点「解除风控冷却」。",
+            pause_until.strftime("%m-%d %H:%M"),
+        )
+        return EXIT_OK
+
     cookies = load_cookie(cfg)
 
     rooms_raw: Iterable[Any] = args.room.split(",") if args.room else (cfg.get("rooms") or [])
@@ -542,6 +592,16 @@ def run_once(cfg: Dict[str, Any], args: argparse.Namespace, logger: logging.Logg
         for room_id in pending:
             try:
                 result = like_one_room(client, room_id, like_cfg, skip_offline, logger)
+            except RiskControlError as exc:
+                until = set_risk_pause(cfg)
+                logger.error("%s", exc)
+                logger.error(
+                    "已自动暂停 %d 小时%s。建议这 1~2 天不要再手动运行，"
+                    "期间正常看直播、在网页上手动点一次赞即可。",
+                    RISK_PAUSE_HOURS,
+                    f"（到 {until.strftime('%m-%d %H:%M')} 恢复）" if until else "",
+                )
+                return EXIT_RISK
             except AuthError:
                 raise
             except BiliError as exc:
@@ -704,6 +764,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     except AuthError as exc:
         logger.error("登录失败：%s", exc)
         return EXIT_CONFIG
+    except RiskControlError as exc:
+        until = set_risk_pause(cfg)
+        logger.error("%s", exc)
+        logger.error("已自动暂停 %d 小时%s", RISK_PAUSE_HOURS,
+                     f"（到 {until.strftime('%m-%d %H:%M')} 恢复）" if until else "")
+        return EXIT_RISK
     except BiliError as exc:
         logger.error("请求失败：%s", exc)
         return EXIT_PARTIAL
