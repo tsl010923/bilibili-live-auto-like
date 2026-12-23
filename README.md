@@ -75,7 +75,7 @@ SESSDATA=xxxxxx%2Cxxxxxx%2Cxxxxx%2Cxx; bili_jct=xxxxxxxxxxxxxxxx; DedeUserID=123
 ```
 
 > 只需要里面包含 `SESSDATA` 和 `bili_jct` 两个字段，其它脚本会自动忽略。
-> **Cookie 等同于账号密码**，不要发给别人。本项目的 Cookie 默认存在用户目录，不在仓库里。
+> **Cookie 等同于账号密码**，不要发给别人。Cookie 不会进 Git 仓库（见 `.gitignore`）。
 
 ### 第 2 步：写配置
 
@@ -96,9 +96,9 @@ Cookie 的存放位置（按优先级）：
 
 1. `config.json` 里的 `cookie` 字段（留空即可，兼容老版本）；
 2. 环境变量 `BILI_COOKIE`；
-3. **推荐**：`%USERPROFILE%\.bili-live-like\cookie.txt`，`setup_cookie.bat` 会写到这里。
+3. **推荐**：命令行版是 `%USERPROFILE%\.bili-live-like\cookie.txt`（`setup_cookie.bat` 会写到这里）；图形界面版在 exe 旁边的 `data\cookie.txt`。
 
-这样 `config.json` 和整个项目文件夹里都没有敏感信息，可以直接公开。
+这样 `config.json` 里不会保存 Cookie；`data\` 和日志都已被 `.gitignore` 排除，可以安全公开源码。
 
 ### 第 3 步：先检查，再定时
 
@@ -150,7 +150,7 @@ python bili_live_like.py --wait-offline 120   :: 没开播时最多等 120 分�
 
 | 字段 | 说明 | 默认 |
 | --- | --- | --- |
-| `cookie` | 留空即可（Cookie 默认放用户目录，见上文） | `""` |
+| `cookie` | 留空即可（命令行版 Cookie 在用户目录，图形界面版在 `data\`，见上文） | `""` |
 | `rooms` | 直播间号数组，支持数字或完整网址 | 必填 |
 | `like.times` | 每个房间发几次点赞请求 | `1` |
 | `like.click_time_min` / `max` | 每次请求模拟点击几下（随机取值） | `3` / `8` |
@@ -202,28 +202,23 @@ WBI 签名和接口参数与目前可用的开源实现（fansMedalHelper）保�
 
 ---
 
-## 八、想发到 GitHub / 分享给别人
+## 八、开发与打包
 
-这个项目**本身不含任何 Cookie**：Cookie 只存在 `%USERPROFILE%\.bili-live-like\cookie.txt`（用户目录），
-`config.json` 里的 `cookie` 字段是空的，日志也已被 `.gitignore` 排除。
+### 直接运行源码
 
-可以直接推：
+需要 Python 3.8+，Windows 自带 tkinter 即可：
 
 ```bat
-git init
-git add .
-git commit -m "feat: bilibili live room daily auto like"
-git remote add origin https://github.com/<你的用户名>/<仓库名>.git
-git push -u origin main
+python bili_live_like_gui.py      :: 图形界面
+python bili_live_like.py --check  :: 命令行：检查 Cookie 和房间
+python bili_live_like.py --once   :: 命令行：立即点赞一次
 ```
 
-> 上传前最好再确认一下：`config.json`、`bili_like.log`、`__pycache__` 不应该出现在提交里。
-> 别人拿到后双击 `setup_cookie.bat` 填自己的 Cookie 即可。
-> 建议顺便加一个 `LICENSE`（比如 MIT），方便别人使用。
+命令行版读取同目录的 `config.json`（房间号），Cookie 由 `setup_cookie.bat` 写入
+`%USERPROFILE%\.bili-live-like\cookie.txt`；图形界面版的所有数据都放在
+exe 旁边的 `data\` 文件夹（见下一节）。
 
 ### 打包成 exe
-
-图形界面用 PyInstaller 打包（`release/BiliLiveLike-win64.zip` 就是打包产物，解压后双击里面的 `BiliLiveLike.exe`）：
 
 ```bat
 python -m pip install pyinstaller
@@ -231,11 +226,11 @@ python -m PyInstaller --noconfirm --onedir --windowed --name BiliLiveLike ^
     --icon app.ico --add-data "app.ico;." bili_live_like_gui.py
 ```
 
-> 注意用 `--onedir`（一个文件夹），不要用 `--onefile`：onefile 每次启动都要解压到 `%TEMP%`，
-> 容易被安全软件拦截，报 `Could not create temporary directory`。
-> 打包结果在 `dist/BiliLiveLike/`，整个文件夹压成 zip 发给别人即可。
-
-`dist/`、`build/`、`release/` 都在 `.gitignore` 里，不会进仓库；exe 建议传到 GitHub 的 **Releases**。
+- 用 `--onedir`（一个文件夹）。不要用 `--onefile`：它每次启动都要解压到 `%TEMP%`，容易被安全软件拦截，
+  报 `Could not create temporary directory`。
+- 产物在 `dist\BiliLiveLike\`，把整个文件夹压成 zip 即可分发。
+- `dist/`、`build/`、`release/` 已在 `.gitignore` 中排除，不会进仓库；
+  打包好的 zip 建议作为 Release 附件发布。
 
 ---
 
@@ -259,6 +254,6 @@ python -m PyInstaller --noconfirm --onedir --windowed --name BiliLiveLike ^
 ## 十、注意事项
 
 - 本工具只是把你**手动点赞**这件事自动化，请遵守 B 站用户协议，风险自负；不要拿小号批量刷。
-- Cookie 存在用户目录，**不要把它发给别人**；如果误把 `cookie.txt` 拷进了项目文件夹，记得删掉。
+- Cookie 存在 `data\cookie.txt`（图形界面）或 `%USERPROFILE%\.bili-live-like\cookie.txt`（命令行），**不要把它发给别人或上传到 GitHub**；分发压缩包时不要带上 `data\` 文件夹。
 - 如果你在多个设备/浏览器登录，Cookie 可能互相顶掉，表现为突然 -101，重新复制即可。
 - 点赞数、亲密度最终以 B 站服务器为准，本工具只负责"把请求发出去"。
