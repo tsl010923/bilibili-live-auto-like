@@ -228,9 +228,21 @@ class QueueHandler(logging.Handler):
 class App(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
+        self.palette = {
+            "bg": "#F4F5F9",
+            "card": "#FFFFFF",
+            "border": "#E5E8F0",
+            "text": "#1F2329",
+            "muted": "#8A9099",
+            "accent": "#FB7299",
+            "accent_dark": "#E85D8B",
+            "accent_soft": "#FFF1F5",
+            "success": "#16A34A",
+            "danger": "#E5484D",
+        }
         self.title(APP_TITLE)
-        self.geometry("820x800")
-        self.minsize(720, 640)
+        self.geometry("900x890")
+        self.minsize(820, 760)
         try:
             self.iconbitmap(resource_path("app.ico"))
         except Exception:  # noqa: BLE001
@@ -257,157 +269,262 @@ class App(tk.Tk):
     # -- 样式 ------------------------------------------------------------- #
 
     def _setup_style(self) -> None:
+        palette = self.palette
         style = ttk.Style(self)
-        if "vista" in style.theme_names():
-            style.theme_use("vista")
-        base = ("Microsoft YaHei UI", 10)
-        style.configure(".", font=base)
-        style.configure("Title.TLabel", font=("Microsoft YaHei UI", 16, "bold"))
-        style.configure("Sub.TLabel", foreground="#666666")
-        style.configure("Hint.TLabel", foreground="#888888", font=("Microsoft YaHei UI", 9))
-        style.configure("Good.TLabel", foreground="#0a7a2f", font=("Microsoft YaHei UI", 10, "bold"))
-        style.configure("Bad.TLabel", foreground="#b00020", font=("Microsoft YaHei UI", 10, "bold"))
-        style.configure("Accent.TButton", font=("Microsoft YaHei UI", 10, "bold"))
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        self.configure(bg=palette["bg"])
+
+        font = ("Microsoft YaHei UI", 10)
+        bold = ("Microsoft YaHei UI", 10, "bold")
+        small = ("Microsoft YaHei UI", 9)
+
+        style.configure(".", font=font)
+        style.configure("Title.TLabel", background=palette["card"], foreground=palette["text"],
+                        font=("Microsoft YaHei UI", 18, "bold"))
+        style.configure("Sub.TLabel", background=palette["card"], foreground=palette["muted"], font=small)
+        style.configure("Hint.TLabel", background=palette["card"], foreground=palette["muted"], font=small)
+        style.configure("Card.TLabel", background=palette["card"], foreground=palette["text"], font=font)
+        style.configure("CardBold.TLabel", background=palette["card"], foreground=palette["text"], font=bold)
+        style.configure("Neutral.TLabel", background=palette["card"], foreground=palette["muted"], font=font)
+        style.configure("Good.TLabel", background=palette["card"], foreground=palette["success"], font=bold)
+        style.configure("Bad.TLabel", background=palette["card"], foreground=palette["danger"], font=bold)
+        style.configure("Status.TLabel", background=palette["bg"], foreground=palette["muted"], font=small)
+
+        style.configure("TButton", font=font, padding=(14, 7), borderwidth=0, relief="flat",
+                        background=palette["card"], foreground=palette["text"])
+        style.map(
+            "TButton",
+            background=[("disabled", "#F1F2F6"), ("pressed", "#E9EBF2"), ("active", "#F2F3F8")],
+            foreground=[("disabled", "#B0B5BF")],
+        )
+        style.configure("Primary.TButton", font=bold, padding=(16, 7), borderwidth=0,
+                        background=palette["accent"], foreground="#FFFFFF")
+        style.map(
+            "Primary.TButton",
+            background=[("disabled", "#F7C3D4"), ("pressed", palette["accent_dark"]),
+                        ("active", palette["accent_dark"])],
+            foreground=[("disabled", "#FFFFFF")],
+        )
+        style.configure("Secondary.TButton", font=font, padding=(14, 7), borderwidth=1,
+                        bordercolor=palette["border"], lightcolor=palette["border"],
+                        darkcolor=palette["border"], background=palette["card"], foreground=palette["text"])
+        style.map(
+            "Secondary.TButton",
+            background=[("disabled", "#F1F2F6"), ("pressed", "#EDEFF5"), ("active", "#F7F8FB")],
+            foreground=[("disabled", "#B0B5BF")],
+        )
+        style.configure("Ghost.TButton", font=font, padding=(10, 7), borderwidth=0,
+                        background=palette["card"], foreground=palette["muted"])
+        style.map(
+            "Ghost.TButton",
+            background=[("pressed", "#F2F3F8"), ("active", "#F2F3F8")],
+            foreground=[("active", palette["text"]), ("disabled", "#C0C4CC")],
+        )
+
+        style.configure("TEntry", fieldbackground="#FAFBFD", foreground=palette["text"],
+                        padding=(10, 7), borderwidth=1, bordercolor=palette["border"],
+                        lightcolor=palette["border"], darkcolor=palette["border"])
+        style.map("TEntry", bordercolor=[("focus", palette["accent"])],
+                  lightcolor=[("focus", palette["accent"])], darkcolor=[("focus", palette["accent"])])
+        style.configure("TSpinbox", fieldbackground="#FAFBFD", foreground=palette["text"],
+                        padding=(8, 6), borderwidth=1, bordercolor=palette["border"],
+                        lightcolor=palette["border"], darkcolor=palette["border"], arrowsize=13)
+        style.map("TSpinbox", bordercolor=[("focus", palette["accent"])],
+                  lightcolor=[("focus", palette["accent"])], darkcolor=[("focus", palette["accent"])])
+
+        style.configure("Card.TCheckbutton", background=palette["card"], foreground=palette["text"],
+                        font=font, focuscolor=palette["card"])
+        style.map("Card.TCheckbutton", background=[("active", palette["card"])],
+                  foreground=[("active", palette["text"])])
+
+    def _card(self, parent: tk.Widget, step: str, title: str):
+        """生成一张带边框的白色卡片，返回 (卡片, 内容区, 标题栏)。"""
+        palette = self.palette
+        card = tk.Frame(parent, bg=palette["card"], highlightbackground=palette["border"],
+                        highlightthickness=1, bd=0)
+        card.pack(fill="x", pady=(0, 8))
+        body = tk.Frame(card, bg=palette["card"])
+        body.pack(fill="x", padx=18, pady=(10, 12))
+        head = tk.Frame(body, bg=palette["card"])
+        head.pack(fill="x", pady=(0, 6))
+        tk.Label(head, text=step, bg=palette["accent_soft"], fg=palette["accent_dark"],
+                 font=("Microsoft YaHei UI", 9, "bold"), width=3, pady=2).pack(side="left")
+        tk.Label(head, text=title, bg=palette["card"], fg=palette["text"],
+                 font=("Microsoft YaHei UI", 11, "bold")).pack(side="left", padx=(8, 0))
+        return card, body, head
 
     # -- 界面 ------------------------------------------------------------- #
 
     def _build_ui(self) -> None:
-        root = ttk.Frame(self, padding=(16, 12, 16, 10))
-        root.pack(fill="both", expand=True)
-        root.columnconfigure(0, weight=1)
+        palette = self.palette
+        root = tk.Frame(self, bg=palette["bg"])
+        root.pack(fill="both", expand=True, padx=20, pady=(12, 8))
 
-        header = ttk.Frame(root)
-        header.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        ttk.Label(header, text="B 站直播间 · 每日自动点赞", style="Title.TLabel").pack(anchor="w")
-        ttk.Label(
-            header,
-            text="填好直播间、Cookie 和时间，点「保存配置」→「注册每日任务」即可，之后每天自动运行。",
-            style="Sub.TLabel",
-        ).pack(anchor="w", pady=(4, 0))
+        # 顶部标题
+        header = tk.Frame(root, bg=palette["card"], highlightbackground=palette["border"],
+                          highlightthickness=1)
+        header.pack(fill="x", pady=(0, 12))
+        tk.Frame(header, bg=palette["accent"], width=5).pack(side="left", fill="y")
+        tk.Label(header, text="Windows · 自动定时", bg=palette["accent_soft"],
+                 fg=palette["accent_dark"], font=("Microsoft YaHei UI", 9), padx=10, pady=4).pack(
+            side="right", padx=16)
+        hbody = tk.Frame(header, bg=palette["card"])
+        hbody.pack(side="left", fill="x", expand=True, padx=16, pady=10)
+        tk.Label(hbody, text="B 站直播间 · 每日自动点赞", bg=palette["card"], fg=palette["text"],
+                 font=("Microsoft YaHei UI", 17, "bold")).pack(anchor="w")
+        tk.Label(hbody, text="每天到点自动点赞，安静地帮你攒亲密度。",
+                 bg=palette["card"], fg=palette["muted"],
+                 font=("Microsoft YaHei UI", 9)).pack(anchor="w", pady=(4, 0))
 
-        # 账号
-        acc = ttk.LabelFrame(root, text=" 1. 账号 Cookie ", padding=10)
-        acc.grid(row=1, column=0, sticky="ew")
-        acc.columnconfigure(0, weight=1)
-
-        bar = ttk.Frame(acc)
-        bar.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        # 1. 账号
+        _, acc, head = self._card(root, "1", "账号 Cookie")
         self.status_var = tk.StringVar(value="未验证")
-        self.status_label = ttk.Label(bar, textvariable=self.status_var, style="Hint.TLabel")
-        self.status_label.pack(side="left")
-        ttk.Label(
-            bar, text="浏览器登录 B 站 → F12 → 网络 → 点开任意 api.live.bilibili.com 请求 → 复制整行 Cookie",
-            style="Hint.TLabel",
-        ).pack(side="right")
+        self.status_label = tk.Label(head, textvariable=self.status_var, bg="#F3F4F6",
+                                     fg=palette["muted"], font=("Microsoft YaHei UI", 9, "bold"),
+                                     padx=10, pady=3)
+        self.status_label.pack(side="right")
 
-        self.cookie_text = tk.Text(acc, height=3, wrap="char", relief="solid", borderwidth=1,
-                                   font=("Consolas", 9))
-        self.cookie_text.grid(row=1, column=0, sticky="ew")
+        tk.Label(
+            acc,
+            text="浏览器登录 B 站 → F12 → 网络 → 点开任意 api.live.bilibili.com 请求 → 复制整行 Cookie",
+            bg=palette["card"], fg=palette["muted"], font=("Microsoft YaHei UI", 9),
+        ).pack(anchor="w", pady=(0, 6))
 
-        row = ttk.Frame(acc)
-        row.grid(row=2, column=0, sticky="ew", pady=(6, 0))
-        ttk.Button(row, text="从剪贴板粘贴", command=self._paste_cookie).pack(side="left")
-        ttk.Button(row, text="验证登录", command=self._verify_login).pack(side="left", padx=6)
-        ttk.Button(row, text="清空", command=lambda: self.cookie_text.delete("1.0", "end")).pack(side="left")
+        self.cookie_text = tk.Text(
+            acc, height=2, wrap="char", relief="flat", borderwidth=0,
+            highlightbackground=palette["border"], highlightcolor=palette["accent"],
+            highlightthickness=1, font=("Consolas", 9), bg="#FAFBFD",
+            fg=palette["text"], padx=10, pady=8, insertbackground=palette["text"],
+        )
+        self.cookie_text.pack(fill="x")
+
+        row = tk.Frame(acc, bg=palette["card"])
+        row.pack(fill="x", pady=(10, 0))
+        ttk.Button(row, text="从剪贴板粘贴", style="Secondary.TButton",
+                   command=self._paste_cookie).pack(side="left")
+        ttk.Button(row, text="验证登录", style="Primary.TButton",
+                   command=self._verify_login).pack(side="left", padx=(8, 0))
+        ttk.Button(row, text="清空", style="Ghost.TButton",
+                   command=lambda: self.cookie_text.delete("1.0", "end")).pack(side="left", padx=(4, 0))
         self.show_cookie = tk.BooleanVar(value=False)
-        ttk.Checkbutton(row, text="显示 Cookie", variable=self.show_cookie,
+        ttk.Checkbutton(row, text="显示 Cookie", variable=self.show_cookie, style="Card.TCheckbutton",
                         command=self._toggle_cookie_visibility).pack(side="right")
 
-        # 直播间
-        room = ttk.LabelFrame(root, text=" 2. 要点赞的直播间 ", padding=10)
-        room.grid(row=2, column=0, sticky="ew", pady=(10, 0))
-        room.columnconfigure(1, weight=1)
-        ttk.Label(room, text="房间号").grid(row=0, column=0, sticky="w")
+        # 2. 直播间
+        _, room, _ = self._card(root, "2", "要点赞的直播间")
+        rrow = tk.Frame(room, bg=palette["card"])
+        rrow.pack(fill="x")
+        tk.Label(rrow, text="房间号", bg=palette["card"], fg=palette["text"],
+                 font=("Microsoft YaHei UI", 10)).pack(side="left")
         self.rooms_var = tk.StringVar()
-        ttk.Entry(room, textvariable=self.rooms_var).grid(row=0, column=1, sticky="ew", padx=(8, 0))
-        ttk.Label(room, text="多个用逗号或空格分隔，例如 27628019, 6；也可以直接粘直播间网址",
-                  style="Hint.TLabel").grid(row=1, column=1, sticky="w", padx=(8, 0), pady=(4, 0))
+        ttk.Entry(rrow, textvariable=self.rooms_var).pack(side="left", fill="x", expand=True, padx=(12, 0))
+        tk.Label(room, text="多个用逗号或空格分隔，例如 27628019, 6；也可以直接粘直播间网址",
+                 bg=palette["card"], fg=palette["muted"],
+                 font=("Microsoft YaHei UI", 9)).pack(anchor="w", pady=(4, 0))
 
-        # 计划
-        plan = ttk.LabelFrame(root, text=" 3. 每日计划 ", padding=10)
-        plan.grid(row=3, column=0, sticky="ew", pady=(10, 0))
-        plan.columnconfigure(5, weight=1)
+        # 3. 每日计划
+        _, plan, _ = self._card(root, "3", "每日计划")
+        prow = tk.Frame(plan, bg=palette["card"])
+        prow.pack(fill="x")
 
-        ttk.Label(plan, text="每天执行时间").grid(row=0, column=0, sticky="w")
+        tf = tk.Frame(prow, bg=palette["card"])
+        tf.pack(side="left")
+        tk.Label(tf, text="每天执行时间", bg=palette["card"], fg=palette["muted"],
+                 font=("Microsoft YaHei UI", 9)).pack(anchor="w")
         self.time_var = tk.StringVar(value="20:30")
-        ttk.Entry(plan, textvariable=self.time_var, width=8).grid(row=0, column=1, sticky="w", padx=(8, 16))
+        ttk.Entry(tf, textvariable=self.time_var, width=9).pack(anchor="w", pady=(3, 0))
 
-        ttk.Label(plan, text="每天点赞次数").grid(row=0, column=2, sticky="w")
+        lf = tk.Frame(prow, bg=palette["card"])
+        lf.pack(side="left", padx=(18, 0))
+        tk.Label(lf, text="每天点赞次数", bg=palette["card"], fg=palette["muted"],
+                 font=("Microsoft YaHei UI", 9)).pack(anchor="w")
         self.likes_var = tk.StringVar(value="30")
-        spin = ttk.Spinbox(plan, from_=1, to=300, textvariable=self.likes_var, width=6,
+        spin = ttk.Spinbox(lf, from_=1, to=300, textvariable=self.likes_var, width=7,
                            command=self._refresh_estimate)
-        spin.grid(row=0, column=3, sticky="w", padx=(8, 6))
+        spin.pack(anchor="w", pady=(3, 0))
         spin.bind("<KeyRelease>", lambda _e: self._refresh_estimate())
 
         self.estimate_var = tk.StringVar()
-        ttk.Label(plan, textvariable=self.estimate_var, style="Hint.TLabel").grid(
-            row=1, column=0, columnspan=6, sticky="w", pady=(6, 0)
-        )
-        ttk.Label(
-            plan, text="直播间点赞任务：每点满 30 次 = 亲密度 +1，每天最多 10 点（即 300 次）。",
-            style="Hint.TLabel",
-        ).grid(row=2, column=0, columnspan=6, sticky="w")
+        tk.Label(prow, textvariable=self.estimate_var, bg=palette["accent_soft"],
+                 fg=palette["accent_dark"], font=("Microsoft YaHei UI", 9, "bold"),
+                 padx=12, pady=6).pack(side="right", anchor="s")
 
-        opts = ttk.Frame(plan)
-        opts.grid(row=3, column=0, columnspan=6, sticky="w", pady=(8, 0))
+        tk.Label(plan, text="直播间点赞任务：每点满 30 次 = 亲密度 +1，每天最多 10 点（即 300 次）。",
+                 bg=palette["card"], fg=palette["muted"],
+                 font=("Microsoft YaHei UI", 9)).pack(anchor="w", pady=(6, 0))
+
+        opts = tk.Frame(plan, bg=palette["card"])
+        opts.pack(fill="x", pady=(8, 0))
         self.skip_offline = tk.BooleanVar(value=True)
-        ttk.Checkbutton(opts, text="未开播时跳过", variable=self.skip_offline).pack(side="left")
+        ttk.Checkbutton(opts, text="未开播时跳过", variable=self.skip_offline,
+                        style="Card.TCheckbutton").pack(side="left")
         self.wait_offline = tk.BooleanVar(value=False)
-        ttk.Checkbutton(opts, text="未开播时等待", variable=self.wait_offline).pack(side="left", padx=(16, 4))
+        ttk.Checkbutton(opts, text="未开播时等待", variable=self.wait_offline,
+                        style="Card.TCheckbutton").pack(side="left", padx=(16, 6))
         self.wait_minutes = tk.StringVar(value="60")
         ttk.Spinbox(opts, from_=10, to=720, increment=10, textvariable=self.wait_minutes,
                     width=5).pack(side="left")
-        ttk.Label(opts, text="分钟", style="Hint.TLabel").pack(side="left", padx=(4, 0))
+        tk.Label(opts, text="分钟", bg=palette["card"], fg=palette["muted"],
+                 font=("Microsoft YaHei UI", 9)).pack(side="left", padx=(6, 0))
 
-        # 操作
-        act = ttk.Frame(root)
-        act.grid(row=4, column=0, sticky="ew", pady=(12, 0))
-        self.btn_save = ttk.Button(act, text="保存配置", style="Accent.TButton", command=self._save)
-        self.btn_test = ttk.Button(act, text="立即点赞测试", command=self._test_like)
-        self.btn_task = ttk.Button(act, text="注册每日任务", command=self._register_task)
-        self.btn_untask = ttk.Button(act, text="删除任务", command=self._remove_task)
-        self.btn_log = ttk.Button(act, text="打开日志", command=self._open_log)
-        self.btn_unpause = ttk.Button(act, text="解除风控冷却", command=self._clear_risk_pause)
+        # 操作区
+        act_card = tk.Frame(root, bg=palette["card"], highlightbackground=palette["border"],
+                            highlightthickness=1)
+        act_card.pack(fill="x", pady=(0, 10))
+        act = tk.Frame(act_card, bg=palette["card"])
+        act.pack(fill="x", padx=18, pady=10)
+        self.btn_save = ttk.Button(act, text="保存配置", style="Primary.TButton", command=self._save)
+        self.btn_test = ttk.Button(act, text="立即点赞测试", style="Secondary.TButton", command=self._test_like)
+        self.btn_task = ttk.Button(act, text="注册每日任务", style="Secondary.TButton", command=self._register_task)
+        self.btn_untask = ttk.Button(act, text="删除任务", style="Ghost.TButton", command=self._remove_task)
+        self.btn_log = ttk.Button(act, text="打开日志", style="Ghost.TButton", command=self._open_log)
+        self.btn_unpause = ttk.Button(act, text="解除风控冷却", style="Ghost.TButton",
+                                      command=self._clear_risk_pause)
         for i, b in enumerate([self.btn_save, self.btn_test, self.btn_task,
                                self.btn_untask, self.btn_log, self.btn_unpause]):
-            b.grid(row=0, column=i, padx=(0, 8))
+            b.grid(row=0, column=i, padx=(0, 8), sticky="w")
 
         self.dry_run = tk.BooleanVar(value=False)
-        ttk.Checkbutton(act, text="演练模式", variable=self.dry_run).grid(
-            row=0, column=6, padx=(8, 0)
-        )
+        ttk.Checkbutton(act, text="演练模式（不真的点赞）", variable=self.dry_run,
+                        style="Card.TCheckbutton").grid(row=0, column=6, padx=(8, 0), sticky="e")
+        act.columnconfigure(6, weight=1)
 
-        self.risk_var = tk.StringVar(value="")
-        self.risk_label = ttk.Label(act, textvariable=self.risk_var, style="Bad.TLabel")
-        self.risk_label.grid(row=1, column=4, columnspan=3, sticky="e", pady=(8, 0))
-
+        status_row = tk.Frame(act, bg=palette["card"])
+        status_row.grid(row=1, column=0, columnspan=7, sticky="ew", pady=(8, 0))
         self.task_var = tk.StringVar(value="每日任务：检查中……")
-        ttk.Label(act, textvariable=self.task_var, style="Hint.TLabel").grid(
-            row=1, column=0, columnspan=4, sticky="w", pady=(8, 0)
-        )
+        ttk.Label(status_row, textvariable=self.task_var, style="Hint.TLabel").pack(side="left")
+        self.risk_var = tk.StringVar(value="")
+        self.risk_label = ttk.Label(status_row, textvariable=self.risk_var, style="Bad.TLabel")
+        self.risk_label.pack(side="right")
 
         # 日志
-        log_frame = ttk.LabelFrame(root, text=" 运行日志 ", padding=6)
-        log_frame.grid(row=5, column=0, sticky="nsew", pady=(12, 0))
-        root.rowconfigure(5, weight=1)
-        log_frame.columnconfigure(0, weight=1)
-        log_frame.rowconfigure(0, weight=1)
+        log_card = tk.Frame(root, bg=palette["card"], highlightbackground=palette["border"],
+                            highlightthickness=1)
+        log_card.pack(fill="both", expand=True)
+        lbody = tk.Frame(log_card, bg=palette["card"])
+        lbody.pack(fill="both", expand=True, padx=18, pady=(10, 12))
+        lhead = tk.Frame(lbody, bg=palette["card"])
+        lhead.pack(fill="x", pady=(0, 6))
+        tk.Label(lhead, text="运行日志", bg=palette["card"], fg=palette["text"],
+                 font=("Microsoft YaHei UI", 11, "bold")).pack(side="left")
+        self.statusbar = tk.StringVar(value="就绪")
+        tk.Label(lhead, textvariable=self.statusbar, bg=palette["card"], fg=palette["muted"],
+                 font=("Microsoft YaHei UI", 9)).pack(side="right")
 
         self.log_box = scrolledtext.ScrolledText(
-            log_frame, height=12, state="disabled", wrap="word", font=("Consolas", 9),
-            background="#1e1e1e", foreground="#d4d4d4", insertbackground="#d4d4d4",
+            lbody, height=6, state="disabled", wrap="word", font=("Consolas", 9),
+            background="#0F172A", foreground="#E2E8F0", insertbackground="#E2E8F0",
+            relief="flat", borderwidth=0, padx=12, pady=10, highlightthickness=0,
         )
-        self.log_box.grid(row=0, column=0, sticky="nsew")
-        self.log_box.tag_config("INFO", foreground="#d4d4d4")
-        self.log_box.tag_config("DEBUG", foreground="#8a8a8a")
-        self.log_box.tag_config("WARNING", foreground="#e5c07b")
-        self.log_box.tag_config("ERROR", foreground="#f48771")
-        self.log_box.tag_config("SUCCESS", foreground="#7ec699")
-
-        self.statusbar = tk.StringVar(value="就绪")
-        ttk.Label(root, textvariable=self.statusbar, style="Hint.TLabel").grid(
-            row=6, column=0, sticky="w", pady=(6, 0)
-        )
+        self.log_box.pack(fill="both", expand=True)
+        self.log_box.tag_config("INFO", foreground="#E2E8F0")
+        self.log_box.tag_config("DEBUG", foreground="#7C8BA1")
+        self.log_box.tag_config("WARNING", foreground="#FBBF24")
+        self.log_box.tag_config("ERROR", foreground="#F87171")
+        self.log_box.tag_config("SUCCESS", foreground="#34D399")
 
     # -- 值 <-> 界面 ------------------------------------------------------ #
 
@@ -625,7 +742,7 @@ class App(tk.Tk):
                 return
             def show_ok() -> None:
                 self.status_var.set(f"已登录：{uname}（UID {uid}）")
-                self.status_label.configure(style="Good.TLabel")
+                self.status_label.configure(fg=self.palette["success"], bg="#EAF7EF")
 
             self._ui(show_ok)
             logger.info("登录成功：%s（UID %s）", uname, uid)
